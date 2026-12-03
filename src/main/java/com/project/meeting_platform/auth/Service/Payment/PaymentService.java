@@ -13,6 +13,9 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
 import java.time.Instant;
+import java.time.LocalDate;
+import java.time.ZoneId;
+import java.time.LocalTime;
 import java.util.List;
 
 @Service
@@ -57,11 +60,24 @@ public class PaymentService {
 
     @Transactional
     public PaymentResponse markAsPaid(String authenticatedEmail, java.util.UUID paymentId) {
+        return markAsPaid(authenticatedEmail, paymentId, null);
+    }
+
+    @Transactional
+    public PaymentResponse markAsPaid(String authenticatedEmail, java.util.UUID paymentId, LocalDate receivedDate) {
         Payment payment = paymentRepository.findById(paymentId)
                 .filter(foundPayment -> foundPayment.getProject().getOwner().getEmail().equals(authenticatedEmail))
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Cobrança não encontrada."));
 
-        payment.markAsPaid();
+        if (payment.getStatus() == PaymentStatus.PAID) {
+            return PaymentResponse.from(payment);
+        }
+        ZoneId zone = ZoneId.of("America/Sao_Paulo");
+        if (receivedDate != null && receivedDate.isAfter(LocalDate.now(zone))) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "A data do recebimento não pode estar no futuro.");
+        }
+        Instant receivedAt = receivedDate == null ? Instant.now() : receivedDate.atTime(LocalTime.NOON).atZone(zone).toInstant();
+        payment.markAsPaid(receivedAt);
         return PaymentResponse.from(payment);
     }
 

@@ -92,8 +92,12 @@ public class Payment {
     }
 
     public void markAsPaid() {
+        markAsPaid(Instant.now());
+    }
+
+    public void markAsPaid(Instant receivedAt) {
         this.status = PaymentStatus.PAID;
-        this.paidAt = Instant.now();
+        this.paidAt = receivedAt;
     }
 
     public void setCardInstallmentCount(Integer cardInstallmentCount) {
